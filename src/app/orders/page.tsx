@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
-import { Package, Clock, CheckCircle, Truck, Search, RotateCcw, MessageSquare, Send, ShoppingCart, XCircle } from 'lucide-react';
+import { Package, Clock, CheckCircle, Truck, Search, RotateCcw, MessageSquare, Send, ShoppingCart, XCircle, CalendarDays } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCart } from '@/context/CartContext';
 import { useNotification } from '@/context/NotificationContext';
@@ -13,9 +13,14 @@ export default function OrderTracking() {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [activeTab, setActiveTab] = useState<'all' | 'active' | 'completed'>('all');
+    const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
+    const [yearFilter, setYearFilter] = useState('');
     const [claimOpenFor, setClaimOpenFor] = useState<string | null>(null);
     const [claimMessage, setClaimMessage] = useState('');
     const [submittingClaim, setSubmittingClaim] = useState(false);
+    const calendarPanelRef = useRef<HTMLDivElement | null>(null);
     const supabase = createClient();
     const { t } = useLanguage();
     const { addToCart } = useCart();
@@ -25,6 +30,23 @@ export default function OrderTracking() {
     useEffect(() => {
         fetchOrders();
     }, []);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (!calendarPanelRef.current) return;
+            if (!calendarPanelRef.current.contains(event.target as Node)) {
+                setIsCalendarOpen(false);
+            }
+        };
+
+        if (isCalendarOpen) {
+            window.addEventListener('mousedown', handleClickOutside);
+        }
+
+        return () => {
+            window.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [isCalendarOpen]);
 
     const fetchOrders = async () => {
         const { data: { user } } = await supabase.auth.getUser();
@@ -97,6 +119,34 @@ export default function OrderTracking() {
 
     const isCompletedStatus = (status: string) => status === 'delivered' || status === 'cancelled';
 
+    const availableYears = Array.from(
+        new Set(orders.map((order) => new Date(order.created_at).getFullYear()))
+    ).sort((a, b) => b - a);
+
+    const dateToEndOfDay = (value: string) => new Date(`${value}T23:59:59`);
+
+    const matchesDateFilter = (createdAt: string) => {
+        const orderDate = new Date(createdAt);
+
+        if (yearFilter) {
+            return orderDate.getFullYear() === Number(yearFilter);
+        }
+
+        if (dateFrom && dateTo) {
+            return orderDate >= new Date(`${dateFrom}T00:00:00`) && orderDate <= dateToEndOfDay(dateTo);
+        }
+
+        if (dateFrom) {
+            return orderDate >= new Date(`${dateFrom}T00:00:00`);
+        }
+
+        if (dateTo) {
+            return orderDate <= dateToEndOfDay(dateTo);
+        }
+
+        return true;
+    };
+
     const visibleOrders = orders
         .filter((order) => {
             if (activeTab === 'active') return !isCompletedStatus(order.status);
@@ -106,14 +156,33 @@ export default function OrderTracking() {
         .filter((order) => {
             const query = searchTerm.trim().toLowerCase();
             if (!query) return true;
+
+            const orderDate = new Date(order.created_at);
+            const formattedDate = `${String(orderDate.getDate()).padStart(2, '0')}/${String(orderDate.getMonth() + 1).padStart(2, '0')}/${orderDate.getFullYear()}`;
+
             const inOrderId = order.id.toLowerCase().includes(query) || order.id.slice(0, 8).toLowerCase().includes(query);
             const inProducts = (order.order_items || []).some((item: any) => {
                 const productName = item.products?.name?.toLowerCase() || '';
                 const sku = item.products?.sku?.toLowerCase() || '';
                 return productName.includes(query) || sku.includes(query);
             });
-            return inOrderId || inProducts;
-        });
+            const inDate = formattedDate.includes(query);
+            return inOrderId || inProducts || inDate;
+        })
+        .filter((order) => matchesDateFilter(order.created_at));
+
+    const formatDateInput = (date: Date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    };
+
+    const clearDateFilters = () => {
+        setYearFilter('');
+        setDateFrom('');
+        setDateTo('');
+    };
 
     const reorderSingleItem = (item: any) => {
         addToCart({
@@ -190,6 +259,10 @@ export default function OrderTracking() {
         setClaimOpenFor(null);
     };
 
+    const handleCalendarClick = () => {
+        setIsCalendarOpen((prev) => !prev);
+    };
+
     if (loading) return <div className="container" style={{ padding: '4rem' }}>{t('loading_orders')}</div>;
 
     return (
@@ -203,14 +276,101 @@ export default function OrderTracking() {
                     <button className="btn" onClick={() => setActiveTab('completed')} style={{ fontSize: '0.72rem', opacity: activeTab === 'completed' ? 1 : 0.6 }}>{t('orders_tab_completed')}</button>
                 </div>
 
-                <div style={{ border: '1px solid #eee', display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.8rem 1rem' }}>
-                    <Search size={16} style={{ opacity: 0.5 }} />
+                <div ref={calendarPanelRef} style={{ border: '1px solid #eee', position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <Search size={16} style={{ opacity: 0.5, position: 'absolute', left: '0.9rem' }} />
                     <input
                         value={searchTerm}
                         onChange={(event) => setSearchTerm(event.target.value)}
                         placeholder={t('orders_search_placeholder')}
-                        style={{ border: 'none', outline: 'none', flex: 1, fontSize: '0.95rem', background: 'transparent' }}
+                        style={{ border: 'none', outline: 'none', flex: 1, fontSize: '0.95rem', background: 'transparent', padding: '0.8rem 2.4rem 0.8rem 2.5rem', width: '100%' }}
                     />
+                    <button
+                        type="button"
+                        onClick={handleCalendarClick}
+                        title={t('orders_date_search_placeholder')}
+                        aria-label={t('orders_date_search_placeholder')}
+                        style={{
+                            position: 'absolute',
+                            right: '0.6rem',
+                            width: '26px',
+                            height: '26px',
+                            border: 'none',
+                            background: 'transparent',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            opacity: 0.6
+                        }}
+                    >
+                        <CalendarDays size={16} />
+                    </button>
+
+                    {isCalendarOpen && (
+                        <div style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 0.5rem)',
+                            right: 0,
+                            width: '320px',
+                            background: '#fff',
+                            border: '1px solid #e9e9e9',
+                            boxShadow: '0 12px 24px rgba(0,0,0,0.08)',
+                            padding: '0.9rem',
+                            zIndex: 30,
+                            display: 'grid',
+                            gap: '0.75rem'
+                        }}>
+                            <div style={{ display: 'grid', gap: '0.35rem' }}>
+                                <label style={{ fontSize: '0.75rem', opacity: 0.7 }}>Desde</label>
+                                <input
+                                    type="date"
+                                    value={dateFrom}
+                                    onChange={(event) => {
+                                        setYearFilter('');
+                                        setDateFrom(event.target.value);
+                                    }}
+                                    style={{ border: '1px solid #ddd', padding: '0.45rem' }}
+                                />
+                            </div>
+
+                            <div style={{ display: 'grid', gap: '0.35rem' }}>
+                                <label style={{ fontSize: '0.75rem', opacity: 0.7 }}>Hasta</label>
+                                <input
+                                    type="date"
+                                    value={dateTo}
+                                    onChange={(event) => {
+                                        setYearFilter('');
+                                        setDateTo(event.target.value);
+                                    }}
+                                    style={{ border: '1px solid #ddd', padding: '0.45rem' }}
+                                />
+                            </div>
+
+                            <div style={{ display: 'grid', gap: '0.35rem' }}>
+                                <label style={{ fontSize: '0.75rem', opacity: 0.7 }}>Año completo</label>
+                                <select
+                                    value={yearFilter}
+                                    onChange={(event) => {
+                                        setYearFilter(event.target.value);
+                                        if (event.target.value) {
+                                            setDateFrom('');
+                                            setDateTo('');
+                                        }
+                                    }}
+                                    style={{ border: '1px solid #ddd', padding: '0.45rem' }}
+                                >
+                                    <option value="">Seleccionar año</option>
+                                    {availableYears.map((year) => (
+                                        <option key={year} value={String(year)}>{year}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                                <button className="btn" onClick={clearDateFilters} style={{ fontSize: '0.67rem', padding: '0.4rem 0.8rem' }}>Limpiar</button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 
