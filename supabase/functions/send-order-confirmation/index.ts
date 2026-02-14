@@ -10,45 +10,138 @@ const corsHeaders = {
 const labels = {
     es: {
         subject: 'AURIDAL - Confirmación de pedido',
-        title: 'Confirmación de pedido',
+        title: 'Factura',
         date: 'Fecha',
         customer: 'Cliente',
+        address: 'Domicilio',
+        city: 'Ciudad',
+        taxId: 'NIF/CIF',
+        invoiceNumber: 'Número',
         status: 'Estado',
         total: 'Total',
         detail: 'Detalle',
-        meters: 'm'
+        meters: 'm',
+        concept: 'Concepto',
+        description: 'Descripción',
+        units: 'Unidades',
+        unitPrice: 'Precio Un.',
+        subtotal: 'Subtotal',
+        vat: '% IVA',
+        discount: 'Descuento',
+        taxableBase: 'Base Imponible',
+        shipping: 'Portes',
+        shippingVat: 'I.V.A. Portes',
+        surcharge: 'Recargo equivalencia',
+        totalInvoice: 'TOTAL FACTURA',
+        bankAccount: 'Cuenta bancaria',
+        emailLabel: 'Correo electrónico',
+        phoneLabel: 'Teléfono contacto',
+        fixedVatLabel: '21,00%'
     },
     pt: {
         subject: 'AURIDAL - Confirmação do pedido',
-        title: 'Confirmação do pedido',
+        title: 'Fatura',
         date: 'Data',
         customer: 'Cliente',
+        address: 'Morada',
+        city: 'Cidade',
+        taxId: 'NIF/CIF',
+        invoiceNumber: 'Número',
         status: 'Estado',
         total: 'Total',
         detail: 'Detalhe',
-        meters: 'm'
+        meters: 'm',
+        concept: 'Conceito',
+        description: 'Descrição',
+        units: 'Unidades',
+        unitPrice: 'Preço Un.',
+        subtotal: 'Subtotal',
+        vat: '% IVA',
+        discount: 'Desconto',
+        taxableBase: 'Base Tributável',
+        shipping: 'Portes',
+        shippingVat: 'I.V.A. Portes',
+        surcharge: 'Recargo equivalência',
+        totalInvoice: 'TOTAL FATURA',
+        bankAccount: 'Conta bancária',
+        emailLabel: 'Correio eletrónico',
+        phoneLabel: 'Telefone contacto',
+        fixedVatLabel: '21,00%'
     },
     it: {
         subject: 'AURIDAL - Conferma ordine',
-        title: 'Conferma ordine',
+        title: 'Fattura',
         date: 'Data',
         customer: 'Cliente',
+        address: 'Indirizzo',
+        city: 'Città',
+        taxId: 'NIF/CIF',
+        invoiceNumber: 'Numero',
         status: 'Stato',
         total: 'Totale',
         detail: 'Dettaglio',
-        meters: 'm'
+        meters: 'm',
+        concept: 'Concetto',
+        description: 'Descrizione',
+        units: 'Unità',
+        unitPrice: 'Prezzo Un.',
+        subtotal: 'Subtotale',
+        vat: '% IVA',
+        discount: 'Sconto',
+        taxableBase: 'Base imponibile',
+        shipping: 'Spese spedizione',
+        shippingVat: 'IVA Spedizione',
+        surcharge: 'Supplemento',
+        totalInvoice: 'TOTALE FATTURA',
+        bankAccount: 'Conto bancario',
+        emailLabel: 'Email',
+        phoneLabel: 'Telefono contatto',
+        fixedVatLabel: '21,00%'
     },
     en: {
         subject: 'AURIDAL - Order confirmation',
-        title: 'Order confirmation',
+        title: 'Invoice',
         date: 'Date',
         customer: 'Customer',
+        address: 'Address',
+        city: 'City',
+        taxId: 'Tax ID',
+        invoiceNumber: 'Number',
         status: 'Status',
         total: 'Total',
         detail: 'Order detail',
-        meters: 'm'
+        meters: 'm',
+        concept: 'Concept',
+        description: 'Description',
+        units: 'Units',
+        unitPrice: 'Unit Price',
+        subtotal: 'Subtotal',
+        vat: '% VAT',
+        discount: 'Discount',
+        taxableBase: 'Taxable Base',
+        shipping: 'Shipping',
+        shippingVat: 'Shipping VAT',
+        surcharge: 'Surcharge',
+        totalInvoice: 'TOTAL INVOICE',
+        bankAccount: 'Bank account',
+        emailLabel: 'Email',
+        phoneLabel: 'Contact phone',
+        fixedVatLabel: '21.00%'
     }
 } as const;
+
+const companyData = {
+    name: 'AURIDAL, S.L.',
+    address1: 'Avda. de Madrid, 25-Nave C8',
+    address2: '28500 Arganda del Rey (MADRID)',
+    taxId: 'B-84603646',
+    iban: 'IBAN ES98 0182 7609 4602 0153 0236',
+    email: 'marcosauridal@gmail.com',
+    phone: '608.364.400 Giacinto'
+};
+
+const SHIPPING_AMOUNT = 16.45;
+const VAT_RATE = 0.21;
 
 function toBase64(bytes: Uint8Array) {
     let binary = '';
@@ -64,35 +157,116 @@ async function buildPdf(order: any, profile: any, items: any[], language: 'es' |
     const copy = labels[language] ?? labels.es;
     const pdf = await PDFDocument.create();
     const page = pdf.addPage([595, 842]);
-    const font = await pdf.embedFont(StandardFonts.Helvetica);
     const boldFont = await pdf.embedFont(StandardFonts.HelveticaBold);
 
-    let y = 800;
-    page.drawText(`AURIDAL - ${copy.title}`, { x: 50, y, size: 16, font: boldFont, color: rgb(0.1, 0.1, 0.1) });
-    y -= 30;
-    page.drawText(`ID: ${order.id}`, { x: 50, y, size: 10, font, color: rgb(0.2, 0.2, 0.2) });
-    y -= 18;
-    page.drawText(`${copy.date}: ${new Date(order.created_at).toLocaleString()}`, { x: 50, y, size: 10, font });
-    y -= 18;
-    page.drawText(`${copy.customer}: ${profile.full_name || profile.email || 'N/A'}`, { x: 50, y, size: 10, font });
-    y -= 18;
-    page.drawText(`${copy.status}: ${order.status}`, { x: 50, y, size: 10, font });
-    y -= 18;
-    page.drawText(`${copy.total}: ${Number(order.total_amount).toFixed(2)}€`, { x: 50, y, size: 10, font: boldFont });
+    const drawText = (text: string, x: number, y: number, size = 10) => {
+        page.drawText(text, { x, y, size, font: boldFont, color: rgb(0, 0, 0) });
+    };
 
-    y -= 28;
-    page.drawText(copy.detail, { x: 50, y, size: 12, font: boldFont });
-    y -= 20;
+    const drawRight = (text: string, rightX: number, y: number, size = 10) => {
+        const width = boldFont.widthOfTextAtSize(text, size);
+        drawText(text, rightX - width, y, size);
+    };
+
+    const formatMoney = (value: number) => {
+        const normalized = Number(value || 0);
+        return `${normalized.toFixed(2).replace('.', ',')} €`;
+    };
+
+    const invoiceNumber = order.id.slice(0, 8).toUpperCase();
+    const createdDate = new Date(order.created_at);
+    const formattedDate = `${String(createdDate.getDate()).padStart(2, '0')}/${String(createdDate.getMonth() + 1).padStart(2, '0')}/${createdDate.getFullYear()}`;
+
+    drawText(copy.title, 30, 740, 34);
+
+    drawRight(companyData.name, 582, 724, 10);
+    drawRight(companyData.address1, 582, 709, 10);
+    drawRight(companyData.address2, 582, 694, 10);
+    drawRight(companyData.taxId, 582, 679, 10);
+
+    drawText(`${copy.invoiceNumber}: ${invoiceNumber}`, 30, 693, 10);
+    drawText(`${copy.date}: ${formattedDate}`, 30, 673, 10);
+
+    drawText(`${copy.customer}: ${profile.full_name || profile.email || 'N/A'}`, 30, 643, 10);
+    drawText(`${copy.address}: ${profile.address || '-'}`, 30, 628, 10);
+    drawText(`${copy.city}: ${profile.city || '-'}`, 30, 613, 10);
+    drawText(`${copy.taxId}: ${profile.tax_id || '-'}`, 30, 598, 10);
+
+    const tableY = 565;
+    drawText(copy.concept, 35, tableY, 8);
+    drawText(copy.description, 113, tableY, 8);
+    drawText(copy.units, 191, tableY, 8);
+    drawText(copy.unitPrice, 269, tableY, 8);
+    drawText(copy.subtotal, 347, tableY, 8);
+    drawText(copy.vat, 425, tableY, 8);
+    drawText(copy.total, 503, tableY, 8);
+
+    let lineY = 545;
+    let subtotal = 0;
 
     for (const item of items) {
-        if (y < 60) break;
-        const name = item.products?.name || 'Producto';
-        const sku = item.products?.sku || '';
-        const lineTotal = Number(item.meters) * Number(item.price_at_order);
-        const line = `${name} ${sku ? `(${sku})` : ''} - ${item.meters}${copy.meters} x ${Number(item.price_at_order).toFixed(2)}€ = ${lineTotal.toFixed(2)}€`;
-        page.drawText(line.slice(0, 100), { x: 50, y, size: 10, font });
-        y -= 16;
+        if (lineY < 360) break;
+
+        const units = Number(item.meters || 0);
+        const unitPrice = Number(item.price_at_order || 0);
+        const lineSubtotal = units * unitPrice;
+        const lineTotal = lineSubtotal * (1 + VAT_RATE);
+        subtotal += lineSubtotal;
+
+        const concept = String(item.products?.sku || '-').slice(0, 10);
+        const description = String(item.products?.name || '-').slice(0, 18);
+
+        drawText(concept, 35, lineY, 8);
+        drawText(description, 113, lineY, 8);
+        drawText(units.toFixed(2).replace('.', ','), 191, lineY, 8);
+        drawText(unitPrice.toFixed(2).replace('.', ','), 269, lineY, 8);
+        drawText(formatMoney(lineSubtotal), 347, lineY, 8);
+        drawText(copy.fixedVatLabel, 425, lineY, 8);
+        drawText(formatMoney(lineTotal), 503, lineY, 8);
+
+        lineY -= 20;
     }
+
+    const discount = 0;
+    const taxableBase = subtotal - discount;
+    const vatAmount = taxableBase * VAT_RATE;
+    const shippingVat = SHIPPING_AMOUNT * VAT_RATE;
+    const surcharge = 0;
+    const totalInvoice = taxableBase + vatAmount + SHIPPING_AMOUNT + shippingVat + surcharge;
+
+    const summaryX = 350;
+    let summaryY = 425;
+
+    drawText(copy.subtotal, summaryX, summaryY, 10);
+    drawRight(formatMoney(subtotal), 540, summaryY, 10);
+    summaryY -= 20;
+    drawText(copy.discount, summaryX, summaryY, 10);
+    drawRight(formatMoney(discount), 540, summaryY, 10);
+    summaryY -= 20;
+    drawText(copy.taxableBase, summaryX, summaryY, 10);
+    drawRight(formatMoney(taxableBase), 540, summaryY, 10);
+    summaryY -= 20;
+    drawText(`I.V.A. ${copy.fixedVatLabel}`, summaryX, summaryY, 10);
+    drawRight(formatMoney(vatAmount), 540, summaryY, 10);
+    summaryY -= 20;
+    drawText(copy.shipping, summaryX, summaryY, 10);
+    drawRight(formatMoney(SHIPPING_AMOUNT), 540, summaryY, 10);
+    summaryY -= 20;
+    drawText(copy.shippingVat, summaryX, summaryY, 10);
+    drawRight(formatMoney(shippingVat), 540, summaryY, 10);
+    summaryY -= 20;
+    drawText(copy.surcharge, summaryX, summaryY, 10);
+    drawRight(formatMoney(surcharge), 540, summaryY, 10);
+    summaryY -= 20;
+    drawText(copy.totalInvoice, summaryX, summaryY, 10);
+    drawRight(formatMoney(totalInvoice), 540, summaryY, 10);
+
+    drawText(`${copy.bankAccount}:`, 30, 140, 10);
+    drawText(`   ${companyData.iban}`, 30, 126, 10);
+    drawText(`${copy.emailLabel}:`, 30, 110, 10);
+    drawText(`   ${companyData.email}`, 30, 96, 10);
+    drawText(`${copy.phoneLabel}:`, 30, 80, 10);
+    drawText(`   ${companyData.phone}`, 30, 66, 10);
 
     return new Uint8Array(await pdf.save());
 }
@@ -130,7 +304,7 @@ Deno.serve(async (req) => {
 
         const { data: profile } = await supabaseAdmin
             .from('profiles')
-            .select('full_name, email')
+            .select('full_name, email, address, city, tax_id')
             .eq('id', authData.user.id)
             .single();
 
