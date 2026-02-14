@@ -6,6 +6,7 @@ import { Minus, Plus, ChevronLeft, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useNotification } from '@/context/NotificationContext';
 
 export default function ProductDetail({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
@@ -17,6 +18,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
     const [showLightbox, setShowLightbox] = useState(false);
     const { addToCart } = useCart();
     const { t } = useLanguage();
+    const { showNotification } = useNotification();
     const supabase = createClient();
 
     useEffect(() => {
@@ -183,7 +185,7 @@ export default function ProductDetail({ params }: { params: Promise<{ id: string
                                         meters: meters,
                                         image: product.images?.[0]
                                     });
-                                    alert(t('added_to_cart'));
+                                    showNotification(t('added_to_cart'), 'success');
                                 }}
                                 className="btn btn-accent"
                                 style={{ width: '100%', padding: '1.5rem' }}

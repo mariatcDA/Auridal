@@ -6,13 +6,15 @@ import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useNotification } from '@/context/NotificationContext';
 
 export default function Checkout() {
     const { cart, total, clearCart } = useCart();
     const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState(false);
     const router = useRouter();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
+    const { showNotification } = useNotification();
     const supabase = createClient();
 
     const handlePlaceOrder = async () => {
@@ -20,12 +22,16 @@ export default function Checkout() {
         const { data: { user } } = await supabase.auth.getUser();
 
         if (!user) {
-            alert(t('login_required_order'));
+            showNotification(t('login_required_order'), 'info');
             router.push('/login');
+            setLoading(false);
             return;
         }
 
         try {
+            const { data: { session } } = await supabase.auth.getSession();
+            const accessToken = session?.access_token;
+
             // 1. Create Order
             const { data: order, error: orderError } = await supabase
                 .from('orders')
@@ -53,13 +59,27 @@ export default function Checkout() {
 
             if (itemsError) throw itemsError;
 
-            // 3. Mock Email Sending (Simulating the requirement)
-            console.log('Sending receipt to company email:', 'orders@auridal.com');
+            // 3. Generate PDF and send confirmation emails to admins + user
+            const { data: notifyData, error: notifyError } = await supabase.functions.invoke('send-order-confirmation', {
+                body: {
+                    orderId: order.id,
+                    language
+                },
+                headers: accessToken ? {
+                    Authorization: `Bearer ${accessToken}`,
+                } : undefined,
+            });
+
+            if (notifyError) {
+                showNotification(t('order_email_failed'), 'error');
+            } else if (notifyData?.emailWarning) {
+                showNotification(notifyData.emailWarning, 'info');
+            }
 
             setSuccess(true);
             clearCart();
         } catch (error: any) {
-            alert(`${t('error_placing_order')}: ${error.message}`);
+            showNotification(`${t('error_placing_order')}: ${error.message}`, 'error');
         } finally {
             setLoading(false);
         }
